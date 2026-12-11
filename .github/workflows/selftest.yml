@@ -12,6 +12,21 @@ permissions:
   contents: read
 
 jobs:
+  # Offline tests of run.sh, comment.sh and action.yml: fake uvx and gh shims, no network.
+  unit:
+    name: unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+
+      - name: Run the tests
+        run: uvx --from pytest==9.1.1 --with pyyaml==6.0.3 pytest test -q
+
   gate:
     name: ${{ matrix.name }} exits ${{ matrix.expect }}
     runs-on: ubuntu-latest
@@ -53,6 +68,29 @@ jobs:
           test -s "$ARTIFACT"
           grep -q '"result"' "$ARTIFACT"
           grep -q '<!-- opencomplai-gate -->' "$SUMMARY"
+
+  push-without-key:
+    name: push without a key is skipped, not failed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Run the Action with push and no key
+        id: gate
+        uses: ./
+        with:
+          manifest: test/fixtures/limited/system-manifest.json
+          args: --repo-root test/fixtures/limited
+          comment: "false"
+          upload-artifact: "false"
+          push: "true"
+
+      - name: The gate result is unchanged
+        env:
+          CODE: ${{ steps.gate.outputs.exit-code }}
+        run: test "$CODE" = 0
 
   fail-on-error:
     name: fail-on-error fails the job

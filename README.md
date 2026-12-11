@@ -54,6 +54,23 @@ check warns. Passing `--sign` through `args` is strict: a missing key then fails
 | `strict` | `false` | Apply the strict preset: `--with-gaps --scan --fail-on major --require-exemption-record --sign-if-available` |
 | `fail-on-error` | `true` | Fail the job when `check` exits non-zero |
 | `github-token` | `github.token` | Token for the comment |
+| `push` | `false` | Publish the artifact with `opencomplai push` after the check |
+| `push-kind` | `scan-status` | What `push` sends: `scan-status` or `dossier-envelope` |
+| `dashboard-url` | empty | Ingest base URL for `push`; empty means the `OPENCOMPLAI_DASHBOARD_URL` environment variable |
+
+`push: "true"` needs the `OPENCOMPLAI_API_KEY` secret in the step environment:
+
+```yaml
+      - uses: Opencomplai/opencomplai-action@<40-hex commit SHA> # v1
+        env:
+          OPENCOMPLAI_API_KEY: ${{ secrets.OPENCOMPLAI_API_KEY }}
+        with:
+          push: "true"
+          dashboard-url: https://your-dashboard-host/api/ingest
+```
+
+A failed or skipped upload only warns: it never changes the gate. Pull requests from forks get
+no secrets, so the upload is skipped there.
 
 `strict: "true"` adds its flags only when you have not already set them. Flags you set through
 `args`, `sign` or `with-gaps` win and are never passed twice. The preset adds gates; it never relaxes one.
@@ -67,8 +84,11 @@ check warns. Passing `--sign` through `args` is strict: a missing key then fails
 | `sarif-file` | SARIF file path, empty when none was written |
 | `artifact-file` | Path of `compliance-artifact.json`, empty when none was written |
 
-The Action always completes the `check` step. The job fails in a later step when `fail-on-error` is
-`true` and `exit-code` is not `0`; read `exit-code` in a later step to act on the result yourself.
+The Action completes the `check` step whatever the check decides. The job fails in a later step when
+`fail-on-error` is `true` and `exit-code` is not `0`; read `exit-code` in a later step to act on the
+result yourself. The one exception: when `uvx` cannot install the package (for example a release that
+is not on the index yet), the `check` step fails at once, even with `fail-on-error: "false"`, because
+no check ran.
 
 ## Exit codes
 
